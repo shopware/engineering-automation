@@ -1,0 +1,16 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Wait a week before picking up a new release, so a compromised release has
+    # time to be noticed and withdrawn.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci(deps): "
+    groups:
+      all:
+        patterns:
+          - "*"
