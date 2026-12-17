@@ -1,0 +1,70 @@
+name: Lint Actions
+# Lints the workflows and actions in this repository with actionlint and audits
+# them with zizmor.
+#
+# There is no `paths` filter on purpose. The job is a required status check, and
+# a required check that does not run would block the pull request.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-actions-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ACTIONLINT_VERSION: 1.7.12
+  ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+  ZIZMOR_VERSION: 1.30.0
+  ZIZMOR_SHA256: ec8c95cd800845abb9bbc5f377ec7c57d2eb8e2386a00a201d3a74ee4092e5ed
+
+jobs:
+  lint-actions:
+    runs-on: ubuntu-24.04
+    name: "Lint workflows"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint and zizmor
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+
+          # The download is the only part of this job that can fail for reasons
+          # unrelated to the change under test, so it is retried. The checksum
+          # sits inside the retry because a truncated download shows up as a
+          # hash mismatch. There is no fallback: a linter that is not installed
+          # would let the job pass without linting.
+          install_tool() {
+            local name="$1" url="$2" sha="$3" attempt
+            for attempt in 1 2 3; do
+              if curl -sSfL "$url" -o "$tmp/$name.tar.gz" \
+                && echo "$sha  $tmp/$name.tar.gz" | sha256sum --check --quiet; then
+                tar -xzf "$tmp/$name.tar.gz" -C "$tmp" "$name"
+                sudo install -m 0755 "$tmp/$name" /usr/local/bin/"$name"
+                return 0
+              fi
+              echo "::warning::$name: download attempt $attempt failed" >&2
+              sleep $((attempt * 5))
+            done
+            echo "Error: could not install $name from $url" >&2
+            return 1
+          }
+
+          install_tool actionlint "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" "${ACTIONLINT_SHA256}"
+          install_tool zizmor "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" "${ZIZMOR_SHA256}"
+
+      # shellcheck, which actionlint uses for `run:` scripts, is preinstalled on
+      # GitHub-hosted Ubuntu runners.
+      - name: Run actionlint
+        run: actionlint -color
+
+      - name: Run zizmor
+        run: zizmor --offline .
