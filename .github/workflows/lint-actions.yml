@@ -67,4 +67,4 @@ jobs:
         run: actionlint -color
 
       - name: Run zizmor
-        run: zizmor --offline .
+        run: zizmor --offline --strict-collection .

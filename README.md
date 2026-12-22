@@ -36,7 +36,7 @@ A pinned commit only changes when you change it. Dependabot can keep the pin up 
 
 - Every component has its own version. Tags look like `<component>/v1.2.0`.
 - A tag never moves and is never deleted. The repository enforces this.
-- The maintainers create a release from a commit on `main`.
+- The maintainers create a release from a commit on `main`. Never release two components from the same commit: Dependabot could then move a pin to the wrong component.
 - A change that breaks existing callers gets a new major version.
 
 ## Contributing
